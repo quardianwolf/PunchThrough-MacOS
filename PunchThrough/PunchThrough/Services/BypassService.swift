@@ -188,4 +188,9 @@ final class BypassService {
     func checkTpwsInstalled() async -> Bool {
         await tpws.isInstalled()
     }
+
+    func checkTpwsOutdated() async -> Bool {
+        guard await tpws.isInstalled() else { return false }
+        return await !tpws.supportsOptions()
+    }
 }

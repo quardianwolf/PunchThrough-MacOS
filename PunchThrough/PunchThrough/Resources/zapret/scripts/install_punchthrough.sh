@@ -19,16 +19,27 @@ if [ ! -f "$SOURCE_DIR/tpws/tpws" ]; then
     exit 1
 fi
 
-# Stop any previous instance before overwriting
+# Stop any previous instance before overwriting. Its own script also removes the firewall
+# rules; without that, web traffic would keep being redirected to a proxy that is gone.
+if [ -x "$TARGET_DIR/init.d/macos/zapret" ]; then
+    "$TARGET_DIR/init.d/macos/zapret" stop >> "$LOG" 2>&1 || true
+fi
 if [ -f /Library/LaunchDaemons/com.punchthrough.zapret.plist ]; then
     launchctl unload /Library/LaunchDaemons/com.punchthrough.zapret.plist 2>/dev/null || true
 fi
 pkill -9 tpws 2>/dev/null || true
 
-# Fresh install
+# Fresh install, keeping the host lists the user edited or tpws learned
+KEEP_DIR="$(mktemp -d)"
+for list in zapret-hosts-user.txt zapret-hosts-auto.txt zapret-hosts-user-exclude.txt; do
+    cp "$TARGET_DIR/ipset/$list" "$KEEP_DIR/" 2>/dev/null || true
+done
 rm -rf "$TARGET_DIR"
 mkdir -p "$TARGET_DIR"
 cp -R "$SOURCE_DIR/." "$TARGET_DIR/"
+mkdir -p "$TARGET_DIR/ipset"
+cp "$KEEP_DIR/"*.txt "$TARGET_DIR/ipset/" 2>/dev/null || true
+rm -rf "$KEEP_DIR"
 
 # Write working config (tlsrec+split — verified against Turkish DPI + Discord updater)
 cat > "$TARGET_DIR/config_custom" <<'CONFIGEOF'

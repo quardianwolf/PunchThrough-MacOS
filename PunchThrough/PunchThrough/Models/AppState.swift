@@ -43,6 +43,14 @@ final class AppState {
     var bypassEngine: BypassEngineOption {
         didSet { UserDefaults.standard.set(bypassEngine.rawValue, forKey: Keys.bypassEngine) }
     }
+    /// Custom tpws options for HTTPS; empty means the built-in strategy.
+    var tpwsStrategy: String {
+        didSet { UserDefaults.standard.set(tpwsStrategy, forKey: Keys.tpwsStrategy) }
+    }
+    /// Refuse outgoing UDP/443 while tpws runs, so browsers use TCP instead of QUIC.
+    var tpwsBlockQUIC: Bool {
+        didSet { UserDefaults.standard.set(tpwsBlockQUIC, forKey: Keys.tpwsBlockQUIC) }
+    }
     var launchAtLogin: Bool = false
 
     // MARK: - SSH tunnel (persisted; changed together from Settings → Tunnel)
@@ -94,6 +102,8 @@ final class AppState {
         static let logLevel = "logLevel"
         static let bypassMode = "bypassMode"
         static let bypassEngine = "bypassEngine"
+        static let tpwsStrategy = "tpwsStrategy"
+        static let tpwsBlockQUIC = "tpwsBlockQUIC"
         static let tunnelMode = "tunnelMode"
         static let tunnelHost = "tunnelHost"
         static let tunnelPort = "tunnelPort"
@@ -148,6 +158,9 @@ final class AppState {
         } else {
             self.bypassEngine = .spoofDPI
         }
+
+        self.tpwsStrategy = defaults.string(forKey: Keys.tpwsStrategy) ?? ""
+        self.tpwsBlockQUIC = defaults.bool(forKey: Keys.tpwsBlockQUIC)
 
         // Tunnel: off until the user sets it up
         self.tunnelMode = defaults.string(forKey: Keys.tunnelMode).flatMap(TunnelMode.init(rawValue:)) ?? .off

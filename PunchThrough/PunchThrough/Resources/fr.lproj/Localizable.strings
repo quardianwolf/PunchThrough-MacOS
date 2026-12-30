@@ -124,3 +124,19 @@
 "Add at least one site first" = "Ajoutez d'abord au moins un site";
 "Saved. The tunnel starts when you connect." = "Enregistré. Le tunnel démarre à la connexion.";
 "Saved. The tunnel is being applied." = "Enregistré. Le tunnel est en cours d'application.";
+"Passphrase" = "Phrase secrète";
+"Saved in Keychain" = "Enregistrée dans le trousseau";
+"Only if your key has one" = "Uniquement si votre clé en a une";
+"Wrong passphrase for this key" = "Phrase secrète incorrecte pour cette clé";
+"This key is protected by a passphrase. Enter it below the key file" = "Cette clé est protégée par une phrase secrète. Saisissez-la sous le fichier de clé";
+"Could not save the passphrase in the Keychain: %@" = "Impossible d'enregistrer la phrase secrète dans le trousseau : %@";
+
+/* Settings - Bypass, Zapret advanced */
+"Update Service" = "Mettre à jour le service";
+"Update the Zapret service above to use these options." = "Mettez à jour le service Zapret ci-dessus pour utiliser ces options.";
+"Block QUIC (UDP port 443)" = "Bloquer QUIC (port UDP 443)";
+"Zapret only handles TCP. Blocking QUIC makes browsers fall back to TCP, which helps with sites like YouTube. VPNs that use UDP port 443 will not work while this is on." = "Zapret ne gère que le TCP. Bloquer QUIC force les navigateurs à revenir au TCP, ce qui aide pour des sites comme YouTube. Les VPN utilisant le port UDP 443 ne fonctionneront pas tant que cette option est active.";
+"HTTPS strategy" = "Stratégie HTTPS";
+"Apply" = "Appliquer";
+"For advanced users. tpws options that replace the built-in strategy, for example --split-pos=2 --disorder. Leave empty to use the default." = "Pour utilisateurs avancés. Options tpws qui remplacent la stratégie intégrée, par exemple --split-pos=2 --disorder. Laissez vide pour la valeur par défaut.";
+"Option not supported here: %@" = "Option non prise en charge ici : %@";

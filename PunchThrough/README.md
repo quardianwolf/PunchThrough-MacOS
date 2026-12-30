@@ -92,6 +92,8 @@ PunchThrough runs a local bypass engine on your Mac and routes traffic through i
    strict TLS validation (Discord desktop updater, etc.) still work
 3. Runs as root via a one-time installed LaunchDaemon
 4. Auto-detects blocked domains via bundled hostlist
+5. Optional, in Settings → Bypass → Advanced: block QUIC (UDP 443) so browsers fall
+   back to TCP, and replace the built-in HTTPS strategy with your own tpws options
 
 **How is this different from a VPN?**
 - No remote server needed - everything runs locally on your Mac

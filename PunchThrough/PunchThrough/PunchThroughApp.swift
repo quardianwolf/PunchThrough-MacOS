@@ -1,6 +1,14 @@
 import SwiftUI
 
 @main
+enum Main {
+    static func main() {
+        // ssh runs this same binary to ask for the key passphrase; that must not start the app
+        SSHPassphrase.answerIfAskpass()
+        PunchThroughApp.main()
+    }
+}
+
 struct PunchThroughApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @State private var appState = AppState()

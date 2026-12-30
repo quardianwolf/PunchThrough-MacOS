@@ -80,6 +80,8 @@ pf_anchor_zapret()
 	}
 	[ "$DISABLE_IPV4" = "1" ] || echo "rdr-anchor \"/zapret-v4\" inet to !<nozapret>"
 	[ "$DISABLE_IPV6" = "1" ] || echo "rdr-anchor \"/zapret-v6\" inet6 to !<nozapret6>"
+	# PunchThrough: refuse QUIC (both IP versions) so browsers fall back to TCP, which tpws handles
+	[ "$PT_BLOCK_QUIC" = "1" ] && echo "block return out quick on ! lo0 proto udp from any to any port 443"
 	[ "$DISABLE_IPV4" = "1" ] || echo "anchor \"/zapret-v4\" inet to !<nozapret>"
 	[ "$DISABLE_IPV6" = "1" ] || echo "anchor \"/zapret-v6\" inet6 to !<nozapret6>"
 }

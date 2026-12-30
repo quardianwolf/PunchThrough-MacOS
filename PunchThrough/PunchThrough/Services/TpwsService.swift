@@ -38,6 +38,11 @@ actor TpwsService {
         FileManager.default.fileExists(atPath: sudoersPath)
     }
 
+    /// False for a service installed by an older app version, which ignores start options.
+    func supportsOptions() -> Bool {
+        FileManager.default.fileExists(atPath: targetDir + "/init.d/macos/punchthrough")
+    }
+
     /// Path to the bundled installer script inside the .app
     private func bundledInstallerPath() -> String? {
         Bundle.main.path(forResource: "install_punchthrough", ofType: "sh",
@@ -98,10 +103,14 @@ actor TpwsService {
 
     // MARK: - Service control (no admin prompt, uses sudoers NOPASSWD rule)
 
-    private func runSudoControl(_ verb: String) async throws -> (code: Int32, output: String) {
+    private func runSudoControl(_ arguments: String...) async throws -> (code: Int32, output: String) {
+        try await runSudoControl(arguments)
+    }
+
+    private func runSudoControl(_ arguments: [String]) async throws -> (code: Int32, output: String) {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/usr/bin/sudo")
-        process.arguments = ["-n", "\(targetDir)/init.d/macos/zapret", verb]
+        process.arguments = ["-n", "\(targetDir)/init.d/macos/zapret"] + arguments
 
         let pipe = Pipe()
         process.standardOutput = pipe
@@ -121,7 +130,18 @@ actor TpwsService {
         }
         log("Starting tpws service...")
 
-        let result = try await runSudoControl("start")
+        let (strategy, blockQUIC) = await MainActor.run { (appState.tpwsStrategy, appState.tpwsBlockQUIC) }
+        var arguments = ["start"]
+        if supportsOptions() {
+            if blockQUIC { arguments.append("--quic-block") }
+            if !strategy.isEmpty { arguments += ["--https-strategy", strategy] }
+        } else if blockQUIC || !strategy.isEmpty {
+            await MainActor.run {
+                appState.addLog("The installed Zapret service is too old for the advanced options. Update it in Settings → Bypass.", level: .warning)
+            }
+        }
+
+        let result = try await runSudoControl(arguments)
         log("Start exit: \(result.code), output: \(result.output)")
 
         if result.code != 0 {
@@ -169,6 +189,20 @@ actor TpwsService {
         } catch {
             return false
         }
+    }
+}
+
+/// Options accepted in the custom HTTPS strategy. The root control script
+/// (init.d/macos/punchthrough) enforces the same list; this copy only gives a quicker,
+/// friendlier answer in Settings.
+enum TpwsStrategy {
+    static let standard = "--tlsrec=sni --split-pos=1,midsld"
+
+    /// The first option that is not allowed, or nil when all are fine.
+    static func firstInvalidOption(in strategy: String) -> String? {
+        let allowed = #"^--((split-pos|tlsrec|oob-data|tamper-start|tamper-cutoff)=[A-Za-z0-9,+.-]+|split-any-protocol|(disorder|oob)(=(http|tls))?)$"#
+        return strategy.split(whereSeparator: \.isWhitespace).map(String.init)
+            .first { $0.range(of: allowed, options: .regularExpression) == nil }
     }
 }
 

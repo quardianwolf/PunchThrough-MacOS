@@ -112,6 +112,8 @@ actor TunnelService {
     private var pacServer: PACServer?
     private var config: TunnelConfig?
     private var keyCopy = ""
+    /// Where the key's passphrase is stored; nil when ssh does not need one from us.
+    private var passphrase: SSHPassphrase.Account?
     private var socksPort = 0
     /// Bumped on every start/stop so a late callback from an old ssh is ignored.
     private var generation = 0
@@ -141,12 +143,14 @@ actor TunnelService {
         }
 
         let key = try Self.prepareKey(config.expandedKeyPath, name: "id_tunnel")
+        let account = try Self.unlock(keyPath: key, source: config.expandedKeyPath, saved: .tunnel)
         let port = Self.freePort()
-        let process = try await Self.launch(config: config, keyPath: key, socksPort: port)
+        let process = try await Self.launch(config: config, keyPath: key, passphrase: account, socksPort: port)
 
         generation += 1
         self.config = config
         self.keyCopy = key
+        self.passphrase = account
         self.socksPort = port
         adopt(process)
 
@@ -205,7 +209,8 @@ actor TunnelService {
             try? await Task.sleep(for: .seconds(min(3 * attempt, 15)))
             guard exited == generation else { return }
             do {
-                let process = try await Self.launch(config: config, keyPath: keyCopy, socksPort: socksPort)
+                let process = try await Self.launch(config: config, keyPath: keyCopy,
+                                                    passphrase: passphrase, socksPort: socksPort)
                 guard exited == generation else {
                     process.terminate()
                     return
@@ -229,7 +234,8 @@ actor TunnelService {
 
     /// Walk through the checks in order and report each outcome, stopping at the first failure.
     /// Uses its own temporary tunnel, so it never disturbs a running one.
-    static func test(config: TunnelConfig,
+    /// `passphrase` says where to look for the key's passphrase, if it turns out to need one.
+    static func test(config: TunnelConfig, passphrase: SSHPassphrase.Account,
                      report: @escaping @MainActor (TunnelCheck, Bool, String) -> Void) async -> Bool {
         guard isClientInstalled else {
             await report(.client, false, String(localized: "SSH client is not installed"))
@@ -253,7 +259,8 @@ actor TunnelService {
         let process: Process
         do {
             let key = try prepareKey(config.expandedKeyPath, name: "id_test")
-            process = try await launch(config: config, keyPath: key, socksPort: port)
+            let account = try unlock(keyPath: key, source: config.expandedKeyPath, saved: passphrase)
+            process = try await launch(config: config, keyPath: key, passphrase: account, socksPort: port)
         } catch {
             await report(.login, false, String(localized: "Login failed: \(error.localizedDescription)"))
             return false
@@ -273,7 +280,8 @@ actor TunnelService {
 
     // MARK: ssh process
 
-    private static func launch(config: TunnelConfig, keyPath: String, socksPort: Int) async throws -> Process {
+    private static func launch(config: TunnelConfig, keyPath: String,
+                               passphrase: SSHPassphrase.Account?, socksPort: Int) async throws -> Process {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: sshPath)
         process.arguments = [
@@ -281,7 +289,10 @@ actor TunnelService {
             "-D", "127.0.0.1:\(socksPort)",
             "-p", String(config.port),
             "-i", keyPath,
-            "-o", "BatchMode=yes",                    // never wait for a password prompt nobody can see
+            // Never wait for a prompt nobody can see. Batch mode also disables askpass, so it
+            // has to be off when we are the ones answering the passphrase question.
+            "-o", "BatchMode=\(passphrase == nil ? "yes" : "no")",
+            "-o", "PreferredAuthentications=publickey",
             "-o", "IdentitiesOnly=yes",
             "-o", "ExitOnForwardFailure=yes",
             "-o", "StrictHostKeyChecking=accept-new", // trust on first use, refuse if the key later changes
@@ -290,6 +301,10 @@ actor TunnelService {
             "-o", "ServerAliveCountMax=3",
             "\(config.user)@\(config.host)"
         ]
+        if let passphrase {
+            process.environment = ProcessInfo.processInfo.environment.merging(
+                SSHPassphrase.askpassEnvironment(account: passphrase, keyPath: keyPath)) { $1 }
+        }
         process.standardInput = FileHandle.nullDevice
         process.standardOutput = FileHandle.nullDevice
 
@@ -344,6 +359,37 @@ actor TunnelService {
         try fm.copyItem(atPath: source, toPath: dest.path)
         try fm.setAttributes([.posixPermissions: 0o600], ofItemAtPath: dest.path)
         return dest.path
+    }
+
+    /// Find out how ssh will be able to use the key: returns the keychain account holding its
+    /// passphrase, or nil when none is needed (no passphrase, or ssh-agent has the key).
+    private static func unlock(keyPath: String, source: String,
+                               saved: SSHPassphrase.Account) throws -> SSHPassphrase.Account? {
+        let keygen = "/usr/bin/ssh-keygen"
+        let fm = FileManager.default
+        let publicCopy = keyPath + ".pub"
+        try? fm.removeItem(atPath: publicCopy)
+
+        let plain = Shell.run(keygen, ["-y", "-P", "", "-f", keyPath])
+        // Any other failure (not a key, unknown format) is left for ssh to explain
+        guard plain.status != 0, plain.output.contains("incorrect passphrase") else { return nil }
+
+        let hasSaved = SSHPassphrase.exists(saved)
+        if hasSaved {
+            let environment = SSHPassphrase.askpassEnvironment(account: saved, keyPath: keyPath)
+            if Shell.run(keygen, ["-y", "-f", keyPath], environment: environment).status == 0 { return saved }
+        }
+
+        // Older PEM keys do not reveal their public half while locked; ssh then needs the
+        // .pub file to recognise the key in the agent.
+        try? fm.copyItem(atPath: source + ".pub", toPath: publicCopy)
+        let fingerprint = Shell.run(keygen, ["-l", "-f", keyPath]).output
+            .split(separator: " ").first { $0.hasPrefix("SHA256:") }
+        if let fingerprint, Shell.run("/usr/bin/ssh-add", ["-l"]).output.contains(fingerprint) { return nil }
+
+        throw TunnelError.message(hasSaved
+            ? String(localized: "Wrong passphrase for this key")
+            : String(localized: "This key is protected by a passphrase. Enter it below the key file"))
     }
 
     // MARK: Proxy auto-config
@@ -491,10 +537,15 @@ private final class ErrorBuffer: @unchecked Sendable {
 
 enum Shell {
     @discardableResult
-    static func run(_ path: String, _ arguments: [String]) -> (status: Int32, output: String) {
+    static func run(_ path: String, _ arguments: [String],
+                    environment: [String: String] = [:]) -> (status: Int32, output: String) {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: path)
         process.arguments = arguments
+        process.standardInput = FileHandle.nullDevice
+        if !environment.isEmpty {
+            process.environment = ProcessInfo.processInfo.environment.merging(environment) { $1 }
+        }
         let pipe = Pipe()
         process.standardOutput = pipe
         process.standardError = pipe

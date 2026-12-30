@@ -5,9 +5,13 @@ ZAPRET_BASE="$EXEDIR/../.."
 ZAPRET_BASE="$(cd "$ZAPRET_BASE"; pwd)"
 
 . "$EXEDIR/functions"
+. "$EXEDIR/punchthrough"
 
 case "$1" in
 	start)
+		shift
+		pt_parse_start_options "$@" || exit 1
+		pt_stop_if_changed
 		zapret_run_daemons
 		[ "$INIT_APPLY_FW" != "1" ] || zapret_apply_firewall
 		;;
@@ -16,8 +20,9 @@ case "$1" in
 		zapret_stop_daemons
 		;;
 	restart)
+		shift
 		"$0" stop
-		"$0" start
+		"$0" start "$@"
 		;;
 
 	start-fw|start_fw)

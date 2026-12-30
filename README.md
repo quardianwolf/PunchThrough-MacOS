@@ -54,7 +54,7 @@ Open **Settings > Tunnel** and follow the four steps on that page:
 | Step | What you do | What PunchThrough checks |
 |------|-------------|--------------------------|
 | 1. SSH client | Nothing — macOS includes it | That `/usr/bin/ssh` is present |
-| 2. Your server | Enter address, port (22), user and choose the private key file | That the key is a usable OpenSSH private key (not `.ppk`, not `.pub`) |
+| 2. Your server | Enter address, port (22), user and choose the private key file (plus its passphrase, if it has one) | That the key is a usable OpenSSH private key (not `.ppk`, not `.pub`) |
 | 3. Test the connection | Click **Test connection** | Server reachable → login works → which IP and country your traffic exits from |
 | 4. What goes through | Choose a mode, add your sites, click **Save & apply** | — |
 
@@ -65,7 +65,8 @@ Every check tells you what to fix when it fails, and the test stops at the first
 ### Good to know
 
 - **Browsers only.** The tunnel is applied through the macOS proxy settings (Automatic Proxy Configuration). Safari, Chrome, Edge and Firefox (default "use system proxy settings") follow it; apps that ignore the system proxy do not. It is not a full VPN.
-- **Key login only.** Password logins and keys protected by a passphrase are not supported.
+- **Key login only.** Password logins are not supported.
+- **Passphrase-protected keys** work: the passphrase is stored in your macOS Keychain. If the key is already loaded in `ssh-agent`, you can leave the passphrase empty.
 - Your key file is never modified, and no `chmod` is needed. PunchThrough works on a private copy inside `~/Library/Application Support/PunchThrough/tunnel`, because ssh rejects keys that other accounts can read.
 - Your previous proxy settings are restored on disconnect and quit — and on the next launch if the app crashed.
 - The exit location check asks `cloudflare.com/cdn-cgi/trace` — through the tunnel — which IP it sees.

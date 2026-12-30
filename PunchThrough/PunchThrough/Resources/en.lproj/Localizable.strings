@@ -124,3 +124,19 @@
 "Add at least one site first" = "Add at least one site first";
 "Saved. The tunnel starts when you connect." = "Saved. The tunnel starts when you connect.";
 "Saved. The tunnel is being applied." = "Saved. The tunnel is being applied.";
+"Passphrase" = "Passphrase";
+"Saved in Keychain" = "Saved in Keychain";
+"Only if your key has one" = "Only if your key has one";
+"Wrong passphrase for this key" = "Wrong passphrase for this key";
+"This key is protected by a passphrase. Enter it below the key file" = "This key is protected by a passphrase. Enter it below the key file";
+"Could not save the passphrase in the Keychain: %@" = "Could not save the passphrase in the Keychain: %@";
+
+/* Settings - Bypass, Zapret advanced */
+"Update Service" = "Update Service";
+"Update the Zapret service above to use these options." = "Update the Zapret service above to use these options.";
+"Block QUIC (UDP port 443)" = "Block QUIC (UDP port 443)";
+"Zapret only handles TCP. Blocking QUIC makes browsers fall back to TCP, which helps with sites like YouTube. VPNs that use UDP port 443 will not work while this is on." = "Zapret only handles TCP. Blocking QUIC makes browsers fall back to TCP, which helps with sites like YouTube. VPNs that use UDP port 443 will not work while this is on.";
+"HTTPS strategy" = "HTTPS strategy";
+"Apply" = "Apply";
+"For advanced users. tpws options that replace the built-in strategy, for example --split-pos=2 --disorder. Leave empty to use the default." = "For advanced users. tpws options that replace the built-in strategy, for example --split-pos=2 --disorder. Leave empty to use the default.";
+"Option not supported here: %@" = "Option not supported here: %@";

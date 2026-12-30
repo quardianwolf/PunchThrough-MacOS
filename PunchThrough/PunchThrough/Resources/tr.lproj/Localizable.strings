@@ -124,3 +124,19 @@
 "Add at least one site first" = "Önce en az bir site ekleyin";
 "Saved. The tunnel starts when you connect." = "Kaydedildi. Tünel bağlandığınızda başlar.";
 "Saved. The tunnel is being applied." = "Kaydedildi. Tünel uygulanıyor.";
+"Passphrase" = "Parola";
+"Saved in Keychain" = "Anahtar Zinciri'nde kayıtlı";
+"Only if your key has one" = "Sadece anahtarınızda varsa";
+"Wrong passphrase for this key" = "Bu anahtar için parola yanlış";
+"This key is protected by a passphrase. Enter it below the key file" = "Bu anahtar parola korumalı. Parolayı anahtar dosyasının altına girin";
+"Could not save the passphrase in the Keychain: %@" = "Parola Anahtar Zinciri'ne kaydedilemedi: %@";
+
+/* Settings - Bypass, Zapret advanced */
+"Update Service" = "Servisi Güncelle";
+"Update the Zapret service above to use these options." = "Bu seçenekleri kullanmak için yukarıdan Zapret servisini güncelleyin.";
+"Block QUIC (UDP port 443)" = "QUIC'i engelle (UDP port 443)";
+"Zapret only handles TCP. Blocking QUIC makes browsers fall back to TCP, which helps with sites like YouTube. VPNs that use UDP port 443 will not work while this is on." = "Zapret sadece TCP ile çalışır. QUIC engellenince tarayıcılar TCP'ye döner; bu, YouTube gibi sitelerde işe yarar. Bu açıkken UDP 443 portunu kullanan VPN'ler çalışmaz.";
+"HTTPS strategy" = "HTTPS stratejisi";
+"Apply" = "Uygula";
+"For advanced users. tpws options that replace the built-in strategy, for example --split-pos=2 --disorder. Leave empty to use the default." = "İleri düzey kullanıcılar için. Yerleşik stratejinin yerine geçen tpws seçenekleri, örneğin --split-pos=2 --disorder. Varsayılan için boş bırakın.";
+"Option not supported here: %@" = "Bu seçenek burada desteklenmiyor: %@";

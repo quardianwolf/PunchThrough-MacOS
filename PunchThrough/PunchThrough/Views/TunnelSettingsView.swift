@@ -10,6 +10,8 @@ struct TunnelSettingsView: View {
     @State private var port = "22"
     @State private var user = ""
     @State private var keyPath = ""
+    @State private var passphrase = ""
+    @State private var passphraseSaved = false
     @State private var mode: TunnelMode = .off
     @State private var domains: [String] = []
     @State private var newDomain = ""
@@ -58,6 +60,10 @@ struct TunnelSettingsView: View {
                         .autocorrectionDisabled()
                     Button(String(localized: "Choose...")) { chooseKey() }
                 }
+                SecureField(String(localized: "Passphrase"), text: $passphrase,
+                            prompt: Text(passphraseSaved
+                                         ? String(localized: "Saved in Keychain")
+                                         : String(localized: "Only if your key has one")))
             } header: {
                 Text(String(localized: "2. Your server"))
             }
@@ -138,6 +144,7 @@ struct TunnelSettingsView: View {
         port = String(appState.tunnelPort)
         user = appState.tunnelUser
         keyPath = appState.tunnelKeyPath
+        passphraseSaved = SSHPassphrase.exists(.tunnel)
         mode = appState.tunnelMode
         domains = appState.tunnelDomains
     }
@@ -199,8 +206,20 @@ struct TunnelSettingsView: View {
         testing = true
         checks = [:]
         let config = formConfig
+        // A passphrase that was typed but not saved is tried from a temporary keychain item
+        let typed = !passphrase.isEmpty
+        if typed {
+            do {
+                try SSHPassphrase.save(passphrase, as: .test)
+            } catch {
+                checks[.login] = .failed(error.localizedDescription)
+                testing = false
+                return
+            }
+        }
         Task {
-            _ = await TunnelService.test(config: config) { check, ok, text in
+            defer { if typed { SSHPassphrase.delete(.test) } }
+            _ = await TunnelService.test(config: config, passphrase: typed ? .test : .tunnel) { check, ok, text in
                 let state: TunnelCheckRow.State = ok ? .passed(text) : .failed(text)
                 switch check {
                 case .client: break // shown live in step 1
@@ -227,6 +246,19 @@ struct TunnelSettingsView: View {
                 return
             }
         }
+
+        do {
+            if !passphrase.isEmpty {
+                try SSHPassphrase.save(passphrase, as: .tunnel)
+                passphrase = ""
+            } else if config.keyPath != appState.tunnelKeyPath {
+                SSHPassphrase.delete(.tunnel) // it belonged to the previous key
+            }
+        } catch {
+            setStatus(error.localizedDescription, error: true)
+            return
+        }
+        passphraseSaved = SSHPassphrase.exists(.tunnel)
 
         appState.tunnelHost = config.host
         appState.tunnelPort = (1...65535).contains(config.port) ? config.port : 22

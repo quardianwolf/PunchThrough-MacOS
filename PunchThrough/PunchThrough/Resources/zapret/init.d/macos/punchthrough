@@ -1,0 +1,78 @@
+# PunchThrough additions to the zapret control script (sourced by ./zapret).
+# The app also checks for this file to know that the installed service supports them.
+#
+#   zapret start [--quic-block] [--https-strategy "<tpws options>"]
+#
+# This runs as root and any local user may call it (sudoers rule), so nothing that comes in
+# is trusted: only options that shape TLS traffic pass. tpws options that name files, users,
+# ports or addresses must never be accepted here.
+
+PT_STATE=/var/run/punchthrough-tpws.opts
+
+pt_check_strategy()
+{
+	# $1 - tpws options
+	local o
+	case "$1" in
+		*[!A-Za-z0-9=,+.\ -]*)
+			echo "HTTPS strategy contains characters that are not allowed"
+			return 1
+			;;
+	esac
+	for o in $1; do
+		case "$o" in
+			--split-pos=*|--tlsrec=*|--oob-data=*|--tamper-start=*|--tamper-cutoff=*) ;;
+			--split-any-protocol|--disorder|--disorder=*|--oob|--oob=*) ;;
+			*)
+				echo "option not allowed in HTTPS strategy: $o"
+				return 1
+				;;
+		esac
+	done
+	"$TPWS" --dry-run --port=$TPPORT --filter-tcp=443 $1 2>&1 || return 1
+}
+
+pt_parse_start_options()
+{
+	local strategy
+	PT_BLOCK_QUIC=0
+	while [ $# -gt 0 ]; do
+		case "$1" in
+			--quic-block)
+				PT_BLOCK_QUIC=1
+				;;
+			--https-strategy)
+				shift
+				strategy="$1"
+				;;
+			*)
+				echo "unknown start option: $1"
+				return 1
+				;;
+		esac
+		[ $# -gt 0 ] && shift
+	done
+
+	[ -n "$strategy" ] && {
+		pt_check_strategy "$strategy" || return 1
+		TPWS_OPT="
+--filter-tcp=80 --methodeol <HOSTLIST> --new
+--filter-tcp=443 $strategy <HOSTLIST>
+"
+	}
+	return 0
+}
+
+pt_stop_if_changed()
+{
+	# A daemon that is already running keeps its old options, so replace it when they differ
+	local i=0
+	[ -f "$PT_STATE" ] && [ "$(cat "$PT_STATE")" = "$(echo "$TPWS_OPT")" ] && return 0
+	zapret_stop_daemons
+	while pgrep -xq tpws && [ $i -lt 30 ]; do
+		sleep 0.1
+		i=$((i+1))
+	done
+	rm -f "$PT_STATE"
+	echo "$TPWS_OPT" >"$PT_STATE"
+}

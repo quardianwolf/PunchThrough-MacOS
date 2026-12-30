@@ -25,6 +25,7 @@
 		AABBCCDD00000003 /* zapret in Resources */ = {isa = PBXBuildFile; fileRef = AABBCCDD00000004 /* zapret */; };
 		AABBCCDD00000005 /* TpwsService.swift in Sources */ = {isa = PBXBuildFile; fileRef = AABBCCDD00000006 /* TpwsService.swift */; };
 		AABBCCDD00000007 /* TunnelService.swift in Sources */ = {isa = PBXBuildFile; fileRef = AABBCCDD00000008 /* TunnelService.swift */; };
+		AABBCCDD0000000B /* SSHPassphrase.swift in Sources */ = {isa = PBXBuildFile; fileRef = AABBCCDD0000000C /* SSHPassphrase.swift */; };
 		AABBCCDD00000009 /* TunnelSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AABBCCDD0000000A /* TunnelSettingsView.swift */; };
 /* End PBXBuildFile section */
 
@@ -51,6 +52,7 @@
 		AABBCCDD00000004 /* zapret */ = {isa = PBXFileReference; lastKnownFileType = folder; path = zapret; sourceTree = "<group>"; };
 		AABBCCDD00000006 /* TpwsService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TpwsService.swift; sourceTree = "<group>"; };
 		AABBCCDD00000008 /* TunnelService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TunnelService.swift; sourceTree = "<group>"; };
+		AABBCCDD0000000C /* SSHPassphrase.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SSHPassphrase.swift; sourceTree = "<group>"; };
 		AABBCCDD0000000A /* TunnelSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TunnelSettingsView.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -124,6 +126,7 @@
 				001A0014289A0001 /* SpoofDPIService.swift */,
 				AABBCCDD00000006 /* TpwsService.swift */,
 				AABBCCDD00000008 /* TunnelService.swift */,
+				AABBCCDD0000000C /* SSHPassphrase.swift */,
 				001A001D289A0001 /* HelperConnection.swift */,
 				001A001F289A0001 /* HelperProtocol.swift */,
 			);
@@ -235,6 +238,7 @@
 				001A0013289A0001 /* SpoofDPIService.swift in Sources */,
 				AABBCCDD00000005 /* TpwsService.swift in Sources */,
 				AABBCCDD00000007 /* TunnelService.swift in Sources */,
+				AABBCCDD0000000B /* SSHPassphrase.swift in Sources */,
 				AABBCCDD00000009 /* TunnelSettingsView.swift in Sources */,
 				001A001C289A0001 /* HelperConnection.swift in Sources */,
 				001A001E289A0001 /* HelperProtocol.swift in Sources */,
@@ -401,7 +405,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 1.4.0;
+				MARKETING_VERSION = 1.5.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.punchthrough.macos;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
@@ -429,7 +433,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 1.4.0;
+				MARKETING_VERSION = 1.5.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.punchthrough.macos;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;

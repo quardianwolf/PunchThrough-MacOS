@@ -166,7 +166,10 @@ struct BypassSettingsView: View {
     @Environment(AppState.self) private var appState
     @State private var portReconnectTask: Task<Void, Never>?
     @State private var tpwsInstalled: Bool = false
+    @State private var tpwsOutdated: Bool = false
     @State private var tpwsBusy: Bool = false
+    @State private var strategy = "" // edited locally; stored on "Apply"
+    @State private var strategyError = ""
 
     var body: some View {
         @Bindable var state = appState
@@ -207,6 +210,12 @@ struct BypassSettingsView: View {
                             }
                             .controlSize(.small)
                         } else {
+                            if tpwsOutdated {
+                                Button(String(localized: "Update Service")) {
+                                    updateZapret()
+                                }
+                                .controlSize(.small)
+                            }
                             Button(String(localized: "Uninstall")) {
                                 uninstallZapret()
                             }
@@ -216,6 +225,46 @@ struct BypassSettingsView: View {
                 }
             } header: {
                 Text(String(localized: "Bypass Engine"))
+            }
+
+            // MARK: Advanced (tpws only)
+            if appState.bypassEngine == .tpws {
+                Section {
+                    if tpwsInstalled && tpwsOutdated {
+                        Text(String(localized: "Update the Zapret service above to use these options."))
+                            .font(.caption)
+                            .foregroundStyle(.orange)
+                    }
+
+                    Toggle(String(localized: "Block QUIC (UDP port 443)"), isOn: $state.tpwsBlockQUIC)
+                        .onChange(of: appState.tpwsBlockQUIC) { _, _ in
+                            scheduleReconnectIfNeeded()
+                        }
+                    Text(String(localized: "Zapret only handles TCP. Blocking QUIC makes browsers fall back to TCP, which helps with sites like YouTube. VPNs that use UDP port 443 will not work while this is on."))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+
+                    HStack {
+                        TextField(String(localized: "HTTPS strategy"), text: $strategy,
+                                  prompt: Text(verbatim: TpwsStrategy.standard))
+                            .autocorrectionDisabled()
+                            .onSubmit { applyStrategy() }
+                        Button(String(localized: "Apply")) { applyStrategy() }
+                    }
+                    if !strategyError.isEmpty {
+                        Text(strategyError)
+                            .font(.caption)
+                            .foregroundStyle(.red)
+                    }
+                    Text(String(localized: "For advanced users. tpws options that replace the built-in strategy, for example --split-pos=2 --disorder. Leave empty to use the default."))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                } header: {
+                    Text(String(localized: "Advanced"))
+                }
+                .disabled(tpwsBusy || (tpwsInstalled && tpwsOutdated))
             }
 
             // MARK: Mode (SpoofDPI only)
@@ -302,7 +351,23 @@ struct BypassSettingsView: View {
 
         }
         .formStyle(.grouped)
-        .task { refreshTpwsStatus() }
+        .task {
+            strategy = appState.tpwsStrategy
+            refreshTpwsStatus()
+        }
+    }
+
+    private func applyStrategy() {
+        let value = strategy.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        if let option = TpwsStrategy.firstInvalidOption(in: value) {
+            strategyError = String(localized: "Option not supported here: \(option)")
+            return
+        }
+        strategyError = ""
+        strategy = value
+        guard value != appState.tpwsStrategy else { return }
+        appState.tpwsStrategy = value
+        scheduleReconnectIfNeeded()
     }
 
     /// Open ~/.config/spoofdpi/ in Finder. Creates the folder + sample TOML if missing.
@@ -348,6 +413,7 @@ struct BypassSettingsView: View {
     private func refreshTpwsStatus() {
         Task {
             tpwsInstalled = await BypassService.shared.checkTpwsInstalled()
+            tpwsOutdated = await BypassService.shared.checkTpwsOutdated()
         }
     }
 
@@ -361,6 +427,26 @@ struct BypassSettingsView: View {
             } catch {
                 appState.addLog("Install failed: \(error.localizedDescription)", level: .error)
             }
+            refreshTpwsStatus()
+        }
+    }
+
+    /// Reinstall over the old service. The bypass is taken down first so traffic is not
+    /// redirected to a proxy that is being replaced, and comes back either way.
+    private func updateZapret() {
+        tpwsBusy = true
+        Task {
+            defer { tpwsBusy = false }
+            var wasConnected = false
+            if case .connected = appState.connectionStatus { wasConnected = true }
+            if wasConnected { await BypassService.shared.disconnect(appState: appState) }
+            do {
+                try await BypassService.shared.tpws.install()
+                appState.addLog("Zapret service updated.", level: .info)
+            } catch {
+                appState.addLog("Update failed: \(error.localizedDescription)", level: .error)
+            }
+            if wasConnected { await BypassService.shared.connect(appState: appState) }
             refreshTpwsStatus()
         }
     }
@@ -396,7 +482,7 @@ struct BypassSettingsView: View {
             try? await Task.sleep(for: .milliseconds(1500))
             guard !Task.isCancelled else { return }
             if case .connected = appState.connectionStatus {
-                appState.addLog("Port changed, reconnecting...", level: .info)
+                appState.addLog("Settings changed, reconnecting...", level: .info)
                 await BypassService.shared.disconnect(appState: appState)
                 await BypassService.shared.connect(appState: appState)
             }
